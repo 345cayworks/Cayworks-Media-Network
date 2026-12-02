@@ -336,3 +336,219 @@ export async function setCampaignCreativeStatus(
   revalidatePath(`/admin/campaigns/${campaignId}`);
 }
 
+/**
+ * Bulk-create creatives from a JSON array (or newline-delimited objects).
+ *
+ * Accepts the shape produced by the ChatGPT creative-pack prompt:
+ *   { name, placementType, width, height, headline, description,
+ *     ctaText, destinationUrl, altText }
+ *
+ * Also accepts hand-written rows using native schema field names
+ * (title, format, imageUrl, videoUrl, creativeType).
+ *
+ * Invalid rows are skipped; the summary and per-row errors come back as
+ * query params on the bulk page. If `attachTo` is set, every successfully
+ * created creative is also linked to that campaign and auto-publish runs
+ * once at the end.
+ */
+export async function bulkImportCreatives(formData: FormData) {
+  const user = await requireRole(STAFF_ROLES);
+  const raw = String(formData.get("json") ?? "").trim();
+  const attachTo = String(formData.get("attachTo") ?? "").trim();
+
+  if (!raw) {
+    redirect("/admin/creatives/bulk?error=" + encodeURIComponent("Paste the creative JSON first."));
+  }
+
+  // Accept a JSON array OR newline-delimited JSON objects.
+  let rows: unknown[];
+  try {
+    const parsed = JSON.parse(raw);
+    rows = Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    try {
+      rows = lines.map((l) => JSON.parse(l));
+    } catch (e) {
+      redirect(
+        "/admin/creatives/bulk?error=" +
+          encodeURIComponent(
+            "Could not parse JSON. Paste a JSON array or one object per line.",
+          ),
+      );
+    }
+  }
+
+  type RowErr = { index: number; name: string; error: string };
+  const errors: RowErr[] = [];
+  const created: string[] = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] as Record<string, unknown>;
+    if (!row || typeof row !== "object") {
+      errors.push({ index: i, name: `row ${i + 1}`, error: "Not an object" });
+      continue;
+    }
+
+    const title =
+      pickString(row.title) ?? pickString(row.name) ?? pickString(row.headline);
+    const format = normalizeFormat(
+      pickString(row.format) ?? pickString(row.placementType),
+    );
+    const destinationUrl = pickString(row.destinationUrl);
+
+    if (!title) {
+      errors.push({ index: i, name: `row ${i + 1}`, error: "Missing title/name/headline" });
+      continue;
+    }
+    if (!format) {
+      errors.push({
+        index: i,
+        name: title,
+        error: "Missing or unknown placementType (BANNER | CARD | NATIVE | SIDEBAR | SKYSCRAPER | VIDEO)",
+      });
+      continue;
+    }
+    if (!destinationUrl) {
+      errors.push({ index: i, name: title, error: "Missing destinationUrl" });
+      continue;
+    }
+
+    const creativeType = normalizeCreativeType(
+      pickString(row.creativeType) ?? (format === "VIDEO" ? "VIDEO" : "IMAGE"),
+    );
+
+    // When operator-authored headline differs from the row name, keep the
+    // headline in description so the on-creative copy is preserved in the
+    // library listing.
+    const headline = pickString(row.headline);
+    const descRaw = pickString(row.description);
+    const description =
+      headline && headline !== title && !descRaw
+        ? headline
+        : headline && headline !== title && descRaw
+          ? `${headline} — ${descRaw}`
+          : descRaw;
+
+    const candidate = {
+      title,
+      description: description ?? undefined,
+      imageUrl: pickString(row.imageUrl) ?? undefined,
+      videoUrl: pickString(row.videoUrl) ?? undefined,
+      destinationUrl,
+      ctaText: pickString(row.ctaText) ?? undefined,
+      creativeType,
+      format,
+      width: pickNumber(row.width),
+      height: pickNumber(row.height),
+      approvalStatus: "PENDING" as const,
+      status: "ACTIVE" as const,
+    };
+
+    const parsed = creativeSchema.safeParse(candidate);
+    if (!parsed.success) {
+      errors.push({
+        index: i,
+        name: title,
+        error: parsed.error.errors[0].message,
+      });
+      continue;
+    }
+
+    try {
+      const cr = await prisma.creative.create({ data: parsed.data });
+      created.push(cr.id);
+      await audit(user, "CREATE", "Creative", cr.id, {
+        title: cr.title,
+        bulk: true,
+      });
+    } catch (e) {
+      errors.push({
+        index: i,
+        name: title,
+        error: e instanceof Error ? e.message : "Database error",
+      });
+    }
+  }
+
+  // Attach to campaign if asked, once per success — then auto-publish once.
+  if (attachTo && created.length > 0) {
+    await prisma.$transaction(
+      created.map((creativeId) =>
+        prisma.campaignCreative.upsert({
+          where: { campaignId_creativeId: { campaignId: attachTo, creativeId } },
+          create: { campaignId: attachTo, creativeId, status: "ACTIVE", weight: 1 },
+          update: {},
+        }),
+      ),
+    );
+    await audit(user, "ATTACH_BULK", "Campaign", attachTo, {
+      count: created.length,
+    });
+    await autoPublishCampaign(attachTo, user);
+  }
+
+  revalidatePath("/admin/creatives");
+  if (attachTo) revalidatePath(`/admin/campaigns/${attachTo}`);
+
+  const qp = new URLSearchParams();
+  qp.set("imported", String(created.length));
+  qp.set("skipped", String(errors.length));
+  if (errors.length > 0) {
+    // Compact per-row errors — keep it under a reasonable URL length.
+    const trimmed = errors.slice(0, 25).map(
+      (e) => `${e.index + 1}:${e.name}: ${e.error}`,
+    );
+    qp.set("errorsB64", Buffer.from(trimmed.join("\n")).toString("base64"));
+  }
+  if (attachTo) qp.set("attachedTo", attachTo);
+  redirect(`/admin/creatives/bulk?${qp.toString()}`);
+}
+
+function pickString(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  return t.length === 0 ? undefined : t;
+}
+
+function pickNumber(v: unknown): number | undefined {
+  if (typeof v === "number" && Number.isFinite(v)) return Math.round(v);
+  if (typeof v === "string") {
+    const n = Number(v.trim());
+    return Number.isFinite(n) ? Math.round(n) : undefined;
+  }
+  return undefined;
+}
+
+function normalizeFormat(
+  v: string | undefined,
+): "BANNER" | "SIDEBAR" | "CARD" | "NATIVE" | "VIDEO" | "SKYSCRAPER" | undefined {
+  if (!v) return undefined;
+  const up = v.trim().toUpperCase();
+  const map: Record<string, ReturnType<typeof normalizeFormat>> = {
+    BANNER: "BANNER",
+    LEADERBOARD: "BANNER",
+    MOBILE_BANNER: "BANNER",
+    SIDEBAR: "SIDEBAR",
+    CARD: "CARD",
+    MEDIUM_RECTANGLE: "CARD",
+    LARGE_RECTANGLE: "CARD",
+    NATIVE: "NATIVE",
+    FEATURE: "NATIVE",
+    SQUARE: "NATIVE",
+    VIDEO: "VIDEO",
+    SKYSCRAPER: "SKYSCRAPER",
+    WIDE_SKYSCRAPER: "SKYSCRAPER",
+    HALF_PAGE: "SKYSCRAPER",
+  };
+  return map[up] ?? (["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER"].includes(up) ? (up as "BANNER") : undefined);
+}
+
+function normalizeCreativeType(
+  v: string | undefined,
+): "IMAGE" | "VIDEO" | "NATIVE" | "HTML" {
+  const up = (v ?? "").trim().toUpperCase();
+  if (up === "VIDEO" || up === "NATIVE" || up === "HTML") return up;
+  return "IMAGE";
+}
+

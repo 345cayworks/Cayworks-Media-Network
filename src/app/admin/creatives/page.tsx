@@ -127,7 +127,12 @@ export default async function CreativesPage(
       <PageHeader
         title="Creative Library"
         subtitle="Reusable creative assets. Each can be attached to many campaigns."
-        action={<LinkButton href="/admin/creatives/new">New Creative</LinkButton>}
+        action={
+          <div className="flex items-center gap-2">
+            <LinkButton href="/admin/creatives/bulk">Bulk import</LinkButton>
+            <LinkButton href="/admin/creatives/new">New Creative</LinkButton>
+          </div>
+        }
       />
 
       <div className="card mb-4 flex flex-wrap items-end gap-3 p-3">
