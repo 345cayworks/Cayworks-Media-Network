@@ -406,7 +406,7 @@ export async function bulkImportCreatives(formData: FormData) {
       errors.push({
         index: i,
         name: title,
-        error: "Missing or unknown placementType (BANNER | CARD | NATIVE | SIDEBAR | SKYSCRAPER | VIDEO)",
+        error: "Missing or unknown placementType (BANNER | CARD | NATIVE | SIDEBAR | SKYSCRAPER | SCREENX | VIDEO)",
       });
       continue;
     }
