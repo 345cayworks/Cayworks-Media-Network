@@ -46,7 +46,7 @@ export const placementSchema = z.object({
     .regex(/^[a-z0-9_]+$/, "Lowercase letters, numbers and underscores only"),
   name: z.string().trim().min(1),
   description: optionalString,
-  placementType: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER"]),
+  placementType: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER", "SCREENX"]),
   status: z.enum(["ACTIVE", "INACTIVE"]),
   allowedSizes: z
     .string()
