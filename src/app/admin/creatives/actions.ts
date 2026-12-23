@@ -130,6 +130,7 @@ const CREATIVE_FORMATS = [
   "NATIVE",
   "VIDEO",
   "SKYSCRAPER",
+  "SCREENX",
 ] as const;
 type CreativeFormatValue = (typeof CREATIVE_FORMATS)[number];
 
@@ -522,7 +523,7 @@ function pickNumber(v: unknown): number | undefined {
 
 function normalizeFormat(
   v: string | undefined,
-): "BANNER" | "SIDEBAR" | "CARD" | "NATIVE" | "VIDEO" | "SKYSCRAPER" | undefined {
+): "BANNER" | "SIDEBAR" | "CARD" | "NATIVE" | "VIDEO" | "SKYSCRAPER" | "SCREENX" | undefined {
   if (!v) return undefined;
   const up = v.trim().toUpperCase();
   const map: Record<string, ReturnType<typeof normalizeFormat>> = {
@@ -540,8 +541,12 @@ function normalizeFormat(
     SKYSCRAPER: "SKYSCRAPER",
     WIDE_SKYSCRAPER: "SKYSCRAPER",
     HALF_PAGE: "SKYSCRAPER",
+    SCREENX: "SCREENX",
+    SCREENX_400: "SCREENX",
+    CAYTECH: "SCREENX",
+    CAYTECH_SCREEN: "SCREENX",
   };
-  return map[up] ?? (["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER"].includes(up) ? (up as "BANNER") : undefined);
+  return map[up] ?? (["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER", "SCREENX"].includes(up) ? (up as "BANNER") : undefined);
 }
 
 function normalizeCreativeType(

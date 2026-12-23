@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 
-const VARIANT_TO_TYPE: Record<string, "BANNER" | "CARD" | "NATIVE" | "VIDEO" | "SKYSCRAPER" | "SIDEBAR"> = {
+const VARIANT_TO_TYPE: Record<string, "BANNER" | "CARD" | "NATIVE" | "VIDEO" | "SKYSCRAPER" | "SIDEBAR" | "SCREENX"> = {
   banner: "BANNER",
   card: "CARD",
   native: "NATIVE",
   video: "VIDEO",
   skyscraper: "SKYSCRAPER",
   sidebar: "SIDEBAR",
+  screenx: "SCREENX",
 };
 
 function humanize(key: string): string {

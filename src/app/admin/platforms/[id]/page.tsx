@@ -199,6 +199,7 @@ export default async function PlatformDetailPage(
             "NATIVE",
             "VIDEO",
             "SKYSCRAPER",
+            "SCREENX",
           ])}
         />
         <Select
