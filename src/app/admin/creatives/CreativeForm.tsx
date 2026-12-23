@@ -68,6 +68,7 @@ export function CreativeForm({
             "SIDEBAR",
             "VIDEO",
             "SKYSCRAPER",
+            "SCREENX",
           ])}
           defaultValue={creative?.format}
         />

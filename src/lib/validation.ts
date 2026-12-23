@@ -89,7 +89,7 @@ export const creativeSchema = z.object({
   destinationUrl: z.string().trim().url("Valid destination URL required"),
   ctaText: optionalString,
   creativeType: z.enum(["IMAGE", "VIDEO", "NATIVE", "HTML"]),
-  format: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER"]),
+  format: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER", "SCREENX"]),
   width: z.coerce.number().int().min(0).optional(),
   height: z.coerce.number().int().min(0).optional(),
   approvalStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),

@@ -61,6 +61,7 @@ export default async function EditPlacementPage(
               "NATIVE",
               "VIDEO",
               "SKYSCRAPER",
+              "SCREENX",
             ])}
             defaultValue={placement.placementType}
           />

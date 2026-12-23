@@ -53,6 +53,7 @@ enum PlacementType {
   NATIVE
   VIDEO
   SKYSCRAPER
+  SCREENX
 }
 
 enum CampaignStatus {
@@ -73,6 +74,7 @@ enum CreativeFormat {
   NATIVE
   VIDEO
   SKYSCRAPER
+  SCREENX
 }
 
 enum PricingModel {

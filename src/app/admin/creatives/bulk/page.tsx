@@ -171,9 +171,11 @@ export default async function BulkImportCreativesPage(props: {
           </summary>
           <div className="mt-2 space-y-1 text-slate-600">
             <div>
-              <b>placementType</b> → BANNER | CARD | NATIVE | SIDEBAR | VIDEO |
-              SKYSCRAPER. Aliases: LEADERBOARD, MEDIUM_RECTANGLE,
-              LARGE_RECTANGLE, WIDE_SKYSCRAPER, HALF_PAGE are accepted.
+              <b>placementType</b> → BANNER | CARD | NATIVE | SIDEBAR | VIDEO
+              | SKYSCRAPER | SCREENX. Aliases: LEADERBOARD, MEDIUM_RECTANGLE,
+              LARGE_RECTANGLE, WIDE_SKYSCRAPER, HALF_PAGE, SCREENX_400, CAYTECH
+              are accepted. SCREENX requires exact 640×400 pixels — no ±15%
+              tolerance, no fallback.
             </div>
             <div>
               <b>name</b> is used as the operator-facing title.{" "}

@@ -19,7 +19,7 @@ const placementInput = z.object({
     .regex(/^[a-z0-9_]+$/, "Lowercase letters, numbers and underscores only"),
   name: z.string().trim().min(1),
   description: z.string().trim().optional().nullable(),
-  type: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER"]),
+  type: z.enum(["BANNER", "SIDEBAR", "CARD", "NATIVE", "VIDEO", "SKYSCRAPER", "SCREENX"]),
   allowedSizes: z.array(z.string().trim()).optional().default([]),
 });
 

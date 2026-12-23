@@ -54,8 +54,17 @@ const TYPE_DEFAULT_SIZES: Record<string, { w: number; h: number }[]> = {
     { w: 300, h: 250 },
   ],
   CARD: [{ w: 300, h: 250 }],
+  // SCREENX is a physical Caytech display with one fixed resolution. Strict
+  // exact-size match is enforced in filterBestCreatives — no ±15% tolerance,
+  // no fallback to "any creative" when nothing fits.
+  SCREENX: [{ w: 640, h: 400 }],
   // NATIVE/VIDEO are not dimension-gated.
 };
+
+// Placement types that require exact creative dimensions (0% tolerance) AND
+// that must NOT fall back to any-creative when nothing matches. For physical
+// screens where pixel-perfect assets are the whole point.
+const STRICT_DIMENSION_TYPES = new Set(["SCREENX"]);
 
 function parseSize(s: string): { w: number; h: number } | null {
   const m = s.trim().match(/^(\d+)\s*x\s*(\d+)$/i);
@@ -92,12 +101,20 @@ function fitsSize(
 function filterBestCreatives<T extends { width: number | null; height: number | null }>(
   creatives: T[],
   sizes: { w: number; h: number }[],
+  placementType?: string,
 ): T[] {
   if (sizes.length === 0) return creatives;
+  const strict = !!placementType && STRICT_DIMENSION_TYPES.has(placementType);
+  const tolerance = strict ? 0 : 0.15;
   const matched = creatives.filter((c) => {
     if (!c.width || !c.height) return false;
-    return sizes.some((s) => fitsSize(c.width!, c.height!, s));
+    return sizes.some((s) => fitsSize(c.width!, c.height!, s, tolerance));
   });
+  if (strict) {
+    // Physical-screen placements: no fallback. Slot stays empty rather than
+    // serve a wrong-size creative to a hardware display.
+    return matched;
+  }
   // Prefer best-fit creatives; fall back to all so the slot still serves
   // something rather than going dark when nothing matches the placement.
   return matched.length > 0 ? matched : creatives;
@@ -225,7 +242,8 @@ async function gatherCandidates(
       .map((l) => l.creative)
       .filter((c) => c.format === placement.placementType);
     if (formatMatched.length === 0) continue;
-    const bestCreatives = filterBestCreatives(formatMatched, sizes);
+    const bestCreatives = filterBestCreatives(formatMatched, sizes, placement.placementType);
+    if (bestCreatives.length === 0) continue;
     candidates.push({ link, weight, bestCreatives });
   }
 

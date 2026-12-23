@@ -27,6 +27,7 @@ const FORMAT_FILTERS = [
   "SIDEBAR",
   "VIDEO",
   "SKYSCRAPER",
+  "SCREENX",
 ] as const;
 
 type Sort =

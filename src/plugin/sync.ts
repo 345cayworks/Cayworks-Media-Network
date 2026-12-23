@@ -17,7 +17,8 @@ export type PlacementType =
   | "CARD"
   | "NATIVE"
   | "VIDEO"
-  | "SKYSCRAPER";
+  | "SKYSCRAPER"
+  | "SCREENX";
 
 export type PlacementManifestEntry = {
   key: string;
